@@ -1,0 +1,26 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Environment & Secrets (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# Runtime Persisted Config & Data
+data/
+*.db
+*.sqlite
+
+# Logs & Diagnostics
+*.log
+npm-debug.log*
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*.swo

@@ -1,0 +1,122 @@
+services:
+  mcp-server:
+    build:
+      context: .
+      dockerfile: mcp-server/Dockerfile
+    container_name: db-mcp-server
+    restart: unless-stopped
+    ports:
+      - "${MCP_PORT:-3001}:3001"
+    environment:
+      MCP_HOST: "0.0.0.0"
+      MCP_PORT: "3001"
+      MCP_AUTH_TOKEN: "${MCP_AUTH_TOKEN:-}"
+      MCP_SERVER_PUBLIC_URL: "${MCP_SERVER_PUBLIC_URL:-http://localhost:3001/mcp}"
+      MCP_MAX_ROWS: "${MCP_MAX_ROWS:-100}"
+      CONFIG_STORE_PATH: "${CONFIG_STORE_PATH:-/app/data/config.json}"
+      CONFIG_ENCRYPTION_KEY: "${CONFIG_ENCRYPTION_KEY:?CONFIG_ENCRYPTION_KEY is required}"
+      DB_TYPE: "${DB_TYPE:-postgres}"
+      DB_HOST: "${DB_HOST:-host.docker.internal}"
+      DB_PORT: "${DB_PORT:-5432}"
+      DB_NAME: "${DB_NAME:-app_db}"
+      DB_USER: "${DB_USER:-mcp_readonly}"
+      DB_PASSWORD: "${DB_PASSWORD:-}"
+      DB_SSL_MODE: "${DB_SSL_MODE:-prefer}"
+      DB_CONNECT_TIMEOUT_MS: "${DB_CONNECT_TIMEOUT_MS:-5000}"
+    volumes:
+      - config_data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - mcp_net
+
+  config-portal:
+    build:
+      context: .
+      dockerfile: config-portal/Dockerfile
+    container_name: db-config-portal
+    restart: unless-stopped
+    ports:
+      - "${CONFIG_PORTAL_PORT:-3000}:3000"
+    environment:
+      CONFIG_PORTAL_HOST: "0.0.0.0"
+      CONFIG_PORTAL_PORT: "3000"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      ADMIN_PASSWORD_HASH: "${ADMIN_PASSWORD_HASH:-}"
+      SESSION_SECRET: "${SESSION_SECRET:?SESSION_SECRET is required}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      CONFIG_STORE_PATH: "${CONFIG_STORE_PATH:-/app/data/config.json}"
+      CONFIG_ENCRYPTION_KEY: "${CONFIG_ENCRYPTION_KEY:?CONFIG_ENCRYPTION_KEY is required}"
+      MCP_SERVER_INTERNAL_URL: "${MCP_SERVER_INTERNAL_URL:-http://mcp-server:3001/mcp}"
+      MCP_SERVER_PUBLIC_URL: "${MCP_SERVER_PUBLIC_URL:-http://localhost:3001/mcp}"
+      MCP_AUTH_TOKEN: "${MCP_AUTH_TOKEN:-}"
+      MCP_MAX_ROWS: "${MCP_MAX_ROWS:-100}"
+      DB_TYPE: "${DB_TYPE:-postgres}"
+      DB_HOST: "${DB_HOST:-host.docker.internal}"
+      DB_PORT: "${DB_PORT:-5432}"
+      DB_NAME: "${DB_NAME:-app_db}"
+      DB_USER: "${DB_USER:-mcp_readonly}"
+      DB_PASSWORD: "${DB_PASSWORD:-}"
+      DB_SSL_MODE: "${DB_SSL_MODE:-prefer}"
+      DB_CONNECT_TIMEOUT_MS: "${DB_CONNECT_TIMEOUT_MS:-5000}"
+    volumes:
+      - config_data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - mcp_net
+
+  chatbot-app:
+    build:
+      context: .
+      dockerfile: chatbot-app/Dockerfile
+    container_name: db-chatbot-app
+    restart: unless-stopped
+    ports:
+      - "${CHATBOT_PORT:-3002}:3002"
+    environment:
+      CHATBOT_HOST: "0.0.0.0"
+      CHATBOT_PORT: "3002"
+      MCP_SERVER_INTERNAL_URL: "${MCP_SERVER_INTERNAL_URL:-http://mcp-server:3001/mcp}"
+      MCP_AUTH_TOKEN: "${MCP_AUTH_TOKEN:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.openai.com/v1}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-gpt-4o-mini}"
+      LLM_TEMPERATURE: "${LLM_TEMPERATURE:-0.1}"
+      LLM_MAX_TOOL_ROUNDS: "${LLM_MAX_TOOL_ROUNDS:-8}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - mcp_net
+
+volumes:
+  config_data:
+
+networks:
+  mcp_net:
+    driver: bridge

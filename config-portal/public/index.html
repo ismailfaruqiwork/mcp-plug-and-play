@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Database MCP — Admin & Configuration Portal</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="login-view" class="auth-shell hidden">
+    <div class="auth-card">
+      <div class="brand-badge">MCP Plug &amp; Play</div>
+      <h1>Configuration Portal</h1>
+      <p class="subtitle">Sign in to manage database connections, encryption settings, and live MCP endpoints.</p>
+
+      <form id="login-form" class="stack-md">
+        <div class="field">
+          <label for="login-username">Admin Username</label>
+          <input id="login-username" name="username" type="text" autocomplete="username" required placeholder="admin" />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="Enter admin password" />
+        </div>
+        <div id="login-error" class="alert alert-error hidden"></div>
+        <button type="submit" id="login-submit" class="btn btn-primary btn-full">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-dot"></div>
+        <div>
+          <div class="topbar-title">Database MCP Portal</div>
+          <div class="topbar-sub">Plug-and-Play Read-Only SQL Gateway</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="pill pill-readonly" title="Mutating and DDL queries are blocked at both SQL guard and DB transaction levels">
+          READ-ONLY ENFORCED
+        </span>
+        <span id="user-badge" class="user-chip">admin</span>
+        <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">Log Out</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="config" type="button" role="tab">
+          Database &amp; MCP Configuration
+        </button>
+        <button class="tab-btn" data-tab="connect" type="button" role="tab">
+          Connect MCP
+        </button>
+      </nav>
+
+      <!-- TAB 1: Database & MCP Configuration -->
+      <section id="tab-config" class="tab-panel active">
+        <form id="config-form" class="card stack-lg">
+          <div class="card-header">
+            <div>
+              <h2>Database Connection Settings</h2>
+              <p class="muted">Changes are persisted with AES-256-GCM encrypted credentials and picked up dynamically by the MCP server without restarting.</p>
+            </div>
+            <span id="config-source-badge" class="pill pill-neutral">Source: env</span>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="dbType">Database Type</label>
+              <select id="dbType" name="dbType">
+                <option value="postgres">PostgreSQL (postgres)</option>
+                <option value="mysql">MySQL / MariaDB (mysql)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="sslMode">SSL Mode</label>
+              <select id="sslMode" name="sslMode">
+                <option value="prefer">prefer (TLS if supported)</option>
+                <option value="require">require (enforce TLS)</option>
+                <option value="disable">disable (plain TCP)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="host">Host</label>
+              <input id="host" name="host" type="text" required placeholder="host.docker.internal or db.example.com" />
+            </div>
+
+            <div class="field">
+              <label for="port">
+                Port
+                <span id="port-auto-hint" class="hint-inline">(auto-synced to DB type)</span>
+              </label>
+              <input id="port" name="port" type="number" min="1" max="65535" required />
+            </div>
+
+            <div class="field">
+              <label for="database">Database Name</label>
+              <input id="database" name="database" type="text" required placeholder="app_db" />
+            </div>
+
+            <div class="field">
+              <label for="username">Read-Only Username</label>
+              <input id="username" name="username" type="text" required placeholder="mcp_readonly" />
+            </div>
+
+            <div class="field">
+              <label for="password">
+                Password
+                <span id="password-status-badge" class="hint-inline"></span>
+              </label>
+              <input id="password" name="password" type="password" autocomplete="new-password" placeholder="Enter database password" />
+            </div>
+
+            <div class="field">
+              <label for="connectTimeoutMs">Connection Timeout (ms)</label>
+              <input id="connectTimeoutMs" name="connectTimeoutMs" type="number" min="500" max="60000" required />
+            </div>
+          </div>
+
+          <hr class="divider" />
+
+          <div>
+            <h3>MCP &amp; Safety Settings</h3>
+            <div class="grid-3 mt-sm">
+              <div class="field">
+                <label for="mcpPublicUrl">MCP Server Public URL</label>
+                <input id="mcpPublicUrl" name="mcpPublicUrl" type="text" required placeholder="http://localhost:3001/mcp" />
+              </div>
+
+              <div class="field">
+                <label for="maxRows">Max Rows Cap</label>
+                <input id="maxRows" name="maxRows" type="number" min="1" max="1000" required />
+              </div>
+
+              <div class="field">
+                <label>Read-Only Mode</label>
+                <div class="readonly-box">
+                  <span class="status-dot dot-green"></span>
+                  Strictly Enforced (SELECT / WITH / EXPLAIN only)
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="config-feedback" class="alert hidden"></div>
+
+          <div class="actions-row">
+            <button type="button" id="test-conn-btn" class="btn btn-secondary">
+              Test Connection (SELECT 1)
+            </button>
+            <button type="submit" id="save-config-btn" class="btn btn-primary">
+              Save Configuration
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- TAB 2: Connect MCP -->
+      <section id="tab-connect" class="tab-panel">
+        <div class="stack-lg">
+          <!-- Status Cards -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>MCP Server Status</h2>
+                <p class="muted">Live Streamable HTTP transport health and active database target.</p>
+              </div>
+              <button type="button" id="refresh-status-btn" class="btn btn-secondary btn-sm">
+                Refresh Status
+              </button>
+            </div>
+
+            <div class="stats-grid mt-md">
+              <div class="stat-box">
+                <div class="stat-label">Server Status</div>
+                <div id="stat-mcp-status" class="stat-value">Checking...</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Active DB_TYPE</div>
+                <div id="stat-db-type" class="stat-value">—</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Target Host / Database</div>
+                <div id="stat-target" class="stat-value mono">—</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Last Updated</div>
+                <div id="stat-updated" class="stat-value">—</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Endpoints & Snippets -->
+          <div class="card stack-md">
+            <h2>Streamable HTTP Endpoints &amp; Client Snippets</h2>
+            <div class="grid-2">
+              <div class="endpoint-box">
+                <div class="endpoint-label">Public / Host MCP Endpoint</div>
+                <div class="copy-row">
+                  <code id="endpoint-public">http://localhost:3001/mcp</code>
+                  <button type="button" class="btn btn-ghost btn-xs copy-btn" data-copy-target="endpoint-public">Copy</button>
+                </div>
+              </div>
+              <div class="endpoint-box">
+                <div class="endpoint-label">Docker Internal MCP Endpoint</div>
+                <div class="copy-row">
+                  <code id="endpoint-internal">http://mcp-server:3001/mcp</code>
+                  <button type="button" class="btn btn-ghost btn-xs copy-btn" data-copy-target="endpoint-internal">Copy</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="snippet-tabs">
+              <button type="button" class="snippet-tab active" data-snippet="chatbot">Chatbot Backend (.env)</button>
+              <button type="button" class="snippet-tab" data-snippet="mcp-json">MCP Client JSON</button>
+              <button type="button" class="snippet-tab" data-snippet="ts-sdk">TypeScript SDK</button>
+            </div>
+
+            <div class="code-panel">
+              <button type="button" id="copy-snippet-btn" class="btn btn-ghost btn-xs copy-floating">Copy Snippet</button>
+              <pre id="snippet-code"></pre>
+            </div>
+          </div>
+
+          <!-- Live Tool Runner -->
+          <div class="card stack-md">
+            <div>
+              <h2>Live MCP Tool Runner</h2>
+              <p class="muted">Invokes tools over Streamable HTTP against the running MCP server to verify end-to-end database connectivity.</p>
+            </div>
+
+            <div class="runner-grid">
+              <div class="runner-box stack-sm">
+                <h3>1. List Tables (<code>list_tables</code>)</h3>
+                <div class="field">
+                  <label for="runner-list-schema">Schema Filter (optional)</label>
+                  <input id="runner-list-schema" type="text" placeholder="Leave blank for all accessible schemas" />
+                </div>
+                <button type="button" id="run-list-tables-btn" class="btn btn-secondary btn-sm">
+                  Run list_tables
+                </button>
+              </div>
+
+              <div class="runner-box stack-sm">
+                <h3>2. Describe Table (<code>describe_table</code>)</h3>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="runner-desc-table">Table Name</label>
+                    <input id="runner-desc-table" type="text" placeholder="users" />
+                  </div>
+                  <div class="field">
+                    <label for="runner-desc-schema">Schema (optional)</label>
+                    <input id="runner-desc-schema" type="text" placeholder="public" />
+                  </div>
+                </div>
+                <button type="button" id="run-describe-btn" class="btn btn-secondary btn-sm">
+                  Run describe_table
+                </button>
+              </div>
+            </div>
+
+            <div class="runner-box stack-sm">
+              <h3>3. Sample Read-Only Query (<code>run_readonly_query</code>)</h3>
+              <div class="field">
+                <label for="runner-sql">SQL Query (SELECT / WITH / EXPLAIN only)</label>
+                <textarea id="runner-sql" rows="3">SELECT 1 AS connection_ok</textarea>
+              </div>
+              <div class="actions-row-tight">
+                <div class="field-inline">
+                  <label for="runner-limit">Row Limit</label>
+                  <input id="runner-limit" type="number" min="1" max="100" value="25" />
+                </div>
+                <button type="button" id="run-query-btn" class="btn btn-primary btn-sm">
+                  Run Read-Only Query
+                </button>
+              </div>
+            </div>
+
+            <div id="runner-status" class="alert hidden"></div>
+            <div id="runner-table-wrap" class="table-wrap hidden"></div>
+            <details id="runner-raw-details" class="raw-details hidden">
+              <summary>Raw MCP JSON Response</summary>
+              <pre id="runner-raw-json"></pre>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

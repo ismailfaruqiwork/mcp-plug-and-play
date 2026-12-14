@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Database MCP Chatbot</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="chat-shell">
+    <header class="chat-header">
+      <div class="header-left">
+        <div class="logo-dot"></div>
+        <div>
+          <h1>Database Assistant</h1>
+          <p class="header-sub">Grounded in live read-only SQL queries via MCP Streamable HTTP</p>
+        </div>
+      </div>
+
+      <div class="header-badges">
+        <span id="mcp-badge" class="badge badge-neutral">MCP: Checking...</span>
+        <span id="llm-badge" class="badge badge-neutral">Model: —</span>
+        <button id="clear-btn" class="btn-outline" type="button">New Chat</button>
+      </div>
+    </header>
+
+    <div id="tools-bar" class="tools-bar hidden">
+      <span class="tools-label">Discovered MCP Tools:</span>
+      <div id="tools-list" class="tools-list"></div>
+    </div>
+
+    <main id="chat-messages" class="chat-messages">
+      <div class="welcome-card">
+        <h2>Ask anything about your connected database</h2>
+        <p>The assistant inspects your schema dynamically using <code>list_tables</code> and <code>describe_table</code>, then runs strictly read-only SQL via <code>run_readonly_query</code>.</p>
+        <div class="prompt-chips">
+          <button type="button" class="prompt-chip">What tables exist in the database?</button>
+          <button type="button" class="prompt-chip">Describe the columns and primary keys of the main tables.</button>
+          <button type="button" class="prompt-chip">Show 10 sample rows from the largest or most interesting table.</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="chat-footer">
+      <form id="chat-form" class="chat-form">
+        <textarea
+          id="chat-input"
+          rows="1"
+          placeholder="Ask a question about your database..."
+          required
+        ></textarea>
+        <button id="send-btn" class="btn-send" type="submit">Send</button>
+      </form>
+    </footer>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

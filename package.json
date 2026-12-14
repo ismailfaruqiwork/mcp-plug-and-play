@@ -1,0 +1,21 @@
+{
+  "name": "mcp-plug-and-play",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Plug-and-Play Database MCP Server with Web Configuration Portal and Browser Chatbot",
+  "workspaces": [
+    "shared",
+    "mcp-server",
+    "config-portal",
+    "chatbot-app"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=shared && npm run build --workspace=mcp-server && npm run build --workspace=config-portal && npm run build --workspace=chatbot-app",
+    "typecheck": "npm run typecheck --workspace=shared && npm run typecheck --workspace=mcp-server && npm run typecheck --workspace=config-portal && npm run typecheck --workspace=chatbot-app",
+    "test": "npm run build && node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
